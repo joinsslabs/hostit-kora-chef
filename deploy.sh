@@ -13,6 +13,11 @@ az containerapp update -g rg-kora-ai -n recipe-api --min-replicas 0 --max-replic
 az containerapp revision set-mode -g rg-kora-ai -n recipe-api --mode multiple
 az acr build -r koraaiacr -t recipe-api:v2 recipe-api
 az containerapp update -g rg-kora-ai -n recipe-api --image koraaiacr.azurecr.io/recipe-api:v2 --revision-suffix v2
-az containerapp ingress traffic set -g rg-kora-ai -n recipe-api --revision-weight recipe-api--v1=80 recipe-api--v2=20
+v1_revision=$(az containerapp revision list -g rg-kora-ai -n recipe-api --query "[?properties.active && properties.template.containers[0].image=='koraaiacr.azurecr.io/recipe-api:v1'].name | [0]" -o tsv)
+if [ -z "$v1_revision" ]; then
+  echo "No active v1 revision found" >&2
+  exit 1
+fi
+az containerapp ingress traffic set -g rg-kora-ai -n recipe-api --revision-weight "${v1_revision}=80" recipe-api--v2=20
 az containerapp revision list -g rg-kora-ai -n recipe-api -o table
 az containerapp logs show -g rg-kora-ai -n recipe-api --type system
